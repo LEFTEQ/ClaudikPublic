@@ -12,7 +12,7 @@ A task is bound when the branch, worktree or HEAD trailer carries `vt-<id>`, or 
 
 1. **Where** — the repo/worktree directory to open in.
 2. **Before starting** — a gate the pickup cannot know (a PR to wait on, a service to start, a check to re-run); omit when none.
-3. `/vitrinka:pickup <id|url>` — plus which NEXT row to take first when it is not the top one.
+3. `/vitrinka-pm:work pickup <id|url>` — plus which NEXT row to take first when it is not the top one.
 
 No restated decisions, no file lists, no summary of what happened.
 

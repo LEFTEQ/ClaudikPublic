@@ -1,6 +1,7 @@
 ---
 name: transitions-polish
-description: "Use when existing motion feels off or janky, or the user asks to polish, audit, review or tune animations — durations, distances, scale, blur, easing, open/close asymmetry, hover in/out, stagger, intent delays — or on the transitions review/polish commands. Add-on to transitions-dev."
+description: "Polish, audit or tune existing web animations. Add-on to transitions-dev."
+disable-model-invocation: true
 ---
 
 # Transitions Polish

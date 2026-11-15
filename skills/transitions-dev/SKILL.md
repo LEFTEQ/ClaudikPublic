@@ -1,6 +1,7 @@
 ---
 name: transitions-dev
-description: "Use when adding or animating any web UI transition — dropdowns, modals, panels, page slides, toasts, tooltips, tabs, accordions, toggles, checkboxes, badges, skeleton/shimmer loaders, icon/text swaps, number pop-ins and counters, hover tilt, error shakes, success checks, AI-thinking and streaming text, dot loaders, banner stacks — when tokenizing ad-hoc animations into motion tokens, or on the transitions reveal/review/apply/refine commands."
+description: "Add or tokenize web UI transitions; the transitions reveal/review/apply/refine commands."
+disable-model-invocation: true
 ---
 
 # Transitions.dev

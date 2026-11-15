@@ -1,10 +1,10 @@
 ---
 disable-model-invocation: true
 name: to-skill
-description: "Distill an intention or this session's proven method into a durable skill in ~/.claude/skills/ — routes skill-vs-command first, settles structure via Q&A, then scaffolds."
+description: "Distill an intention or this session's proven method into a durable skill in ~/.claude/skills/ or a slash command in ~/.claude/commands/."
 ---
 
-Turn an intention into a durable skill — sibling of /to-command, for capabilities too big or too resource-backed for a single command file.
+Turn an intention into a durable skill, or into a slash command when one file is enough.
 
 ## 1. Intent
 
@@ -12,7 +12,7 @@ Index the session: the user's point beneath the phrasing, and the proven method 
 
 ## 2. Routing gate
 
-Command instead if: single-file intention, user-typed trigger, no supporting resources. Skill if ANY of: companion files (references/, scripts/, templates/), should fire automatically on matching tasks, or an engine multiple commands share. Verdict "command" → hand off to /to-command. Borderline → make it a question in step 3.
+Command instead if: single-file intention, user-typed trigger, no supporting resources. Skill if ANY of: companion files (references/, scripts/, templates/), should fire automatically on matching tasks, or an engine multiple commands share. Verdict "command" → skip step 3; draft one file in directive voice, no session-specific nouns unless they are the point, `$ARGUMENTS` wired in with what empty means; step 5 writes `~/.claude/commands/<kebab-name>.md`. Borderline → make it a question in step 3.
 
 ## 3. Q&A (AskUserQuestion, batched — escalate to /qna for big scope)
 
@@ -31,4 +31,4 @@ Then run the reviewer loop from `~/.claude/skills/distill/SKILL.md` (`## Flow` s
 
 ## 5. Confirm, scaffold, deliver
 
-Show the full SKILL.md + directory tree (each planned reference/script with a one-line purpose) + token count. AskUserQuestion: **Approve** / **Tweak** / **another /qna round**. Never scaffold unconfirmed. On approve: create `~/.claude/skills/<name>/` (+ references, scripts). Deliver the file tree, invocation(s), one concrete moment a session would reach for it, and that a fresh session registers it.
+Show the full SKILL.md + directory tree (each planned reference/script with a one-line purpose) + token count. AskUserQuestion: **Approve** / **Tweak** / **another /qna round**. Never scaffold unconfirmed. On approve: create `~/.claude/skills/<name>/` (+ references, scripts), or the one command file. Deliver the file tree, invocation(s), one concrete moment a session would reach for it, and that a fresh session registers it.
