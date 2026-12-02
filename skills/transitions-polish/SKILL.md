@@ -1,7 +1,6 @@
 ---
 name: transitions-polish
-description: "Polish, audit or tune existing web animations. Add-on to transitions-dev."
-disable-model-invocation: true
+description: "When reviewing or polishing existing web animations, including motion tokens, timing, easing, stagger, or open/close asymmetry."
 ---
 
 # Transitions Polish

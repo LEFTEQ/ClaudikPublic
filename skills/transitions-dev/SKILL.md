@@ -1,7 +1,6 @@
 ---
 name: transitions-dev
-description: "Add or tokenize web UI transitions; the transitions reveal/review/apply/refine commands."
-disable-model-invocation: true
+description: "Use when building or changing a web UI component, a state change (open/close, hover, loading, success, error, swap) or a transform, when adding transitions or finding where to add them, or for transitions reveal, apply or refine."
 ---
 
 # Transitions.dev
