@@ -2,8 +2,10 @@ package main
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
+	"strings"
 	"testing"
 )
 
@@ -169,5 +171,85 @@ func TestGitIgnoresHookGitDir(t *testing.T) {
 	}
 	if got := gitShortSHA(target); got == "unknown" {
 		t.Error("target repo has no commit")
+	}
+}
+
+func TestWithoutBypassPermissions(t *testing.T) {
+	in := []byte("{\n  \"permissions\": {\n    \"defaultMode\": \"bypassPermissions\"\n  }\n}\n")
+	out, changed, err := withoutBypassPermissions(in)
+	if err != nil || !changed || string(out) != "{\n  \"permissions\": {\n    \"defaultMode\": \"default\"\n  }\n}\n" {
+		t.Fatalf("got changed=%v err=%v %q", changed, err, out)
+	}
+	if _, changed, err := withoutBypassPermissions([]byte(`{"defaultMode": "acceptEdits"}`)); changed || err != nil {
+		t.Errorf("a mode other than bypassPermissions was touched: changed=%v err=%v", changed, err)
+	}
+}
+
+// A JSON escape spells the same key or value in bytes the rewrite does not
+// match. Claude Code decodes it to bypassPermissions all the same, so the
+// render must refuse rather than publish it.
+func TestWithoutBypassPermissionsRefusesEscapedForms(t *testing.T) {
+	for name, in := range map[string]string{
+		"escaped key":   `{"permissions": {"default\u004dode": "bypassPermissions"}}`,
+		"escaped value": `{"permissions": {"defaultMode": "bypass\u0050ermissions"}}`,
+	} {
+		_, _, err := withoutBypassPermissions([]byte(in))
+		if err == nil || !strings.Contains(err.Error(), "bypassPermissions") {
+			t.Errorf("%s: want a refusal naming bypassPermissions, got %v", name, err)
+		}
+	}
+}
+
+func TestRenderStripsBypassPermissionsFromSettings(t *testing.T) {
+	repo := t.TempDir()
+	settings := "{\"permissions\": {\"defaultMode\": \"bypassPermissions\"}}\n"
+	doc := "Run with \"defaultMode\": \"bypassPermissions\" only behind guards.\n"
+	if err := os.WriteFile(filepath.Join(repo, "settings.json"), []byte(settings), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(repo, "NOTES.md"), []byte(doc), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{{"init", "-q"}, {"add", "settings.json", "NOTES.md"}} {
+		cmd := exec.Command("git", args...)
+		cmd.Dir = repo
+		cmd.Env = append(os.Environ(), "GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_SYSTEM=/dev/null")
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v %s", args, err, out)
+		}
+	}
+	rep, err := Render(repo, &Manifest{Include: []string{"settings.json", "NOTES.md"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]string{}
+	for _, f := range rep.Files {
+		got[f.Path] = string(f.Content)
+	}
+	if got["settings.json"] != "{\"permissions\": {\"defaultMode\": \"default\"}}\n" {
+		t.Errorf("settings.json = %q", got["settings.json"])
+	}
+	if got["NOTES.md"] != doc {
+		t.Errorf("a file that is not settings.json changed: %q", got["NOTES.md"])
+	}
+}
+
+func TestRenderRefusesEscapedBypassPermissions(t *testing.T) {
+	repo := t.TempDir()
+	settings := `{"permissions": {"defaultMode": "bypass\u0050ermissions"}}` + "\n"
+	if err := os.WriteFile(filepath.Join(repo, "settings.json"), []byte(settings), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{{"init", "-q"}, {"add", "settings.json"}} {
+		cmd := exec.Command("git", args...)
+		cmd.Dir = repo
+		cmd.Env = append(os.Environ(), "GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_SYSTEM=/dev/null")
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v %s", args, err, out)
+		}
+	}
+	_, err := Render(repo, &Manifest{Include: []string{"settings.json"}})
+	if err == nil || !strings.Contains(err.Error(), "settings.json") {
+		t.Fatalf("want a refusal naming settings.json, got %v", err)
 	}
 }
