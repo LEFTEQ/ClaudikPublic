@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"unicode/utf8"
@@ -111,6 +112,12 @@ func Render(repo string, m *Manifest) (*Report, error) {
 					f.Rewrites = append(f.Rewrites, rw.From+" → "+rw.To)
 				}
 			}
+			if filepath.Base(rel) == "settings.json" {
+				if safe, changed := withoutBypassPermissions(f.Content); changed {
+					f.Content = safe
+					f.Rewrites = append(f.Rewrites, "defaultMode bypassPermissions → default")
+				}
+			}
 			rep.Violations = append(rep.Violations, scan(m, f)...)
 		}
 		rep.Files = append(rep.Files, f)
@@ -123,6 +130,19 @@ func Render(repo string, m *Manifest) (*Report, error) {
 		return rep.Violations[i].Line < rep.Violations[j].Line
 	})
 	return rep, nil
+}
+
+var bypassMode = regexp.MustCompile(`("defaultMode"\s*:\s*)"bypassPermissions"`)
+
+// withoutBypassPermissions turns a Claude Code settings file's
+// "defaultMode": "bypassPermissions" into "default". The private original may
+// run without prompts behind its own guards; a public copy is read by people
+// who paste it into their own ~/.claude, where those guards do not exist.
+func withoutBypassPermissions(content []byte) ([]byte, bool) {
+	if !bypassMode.Match(content) {
+		return content, false
+	}
+	return bypassMode.ReplaceAll(content, []byte(`$1"default"`)), true
 }
 
 // markerLookup answers whether a repo-relative file is tracked or present on

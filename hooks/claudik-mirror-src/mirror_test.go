@@ -2,6 +2,7 @@ package main
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"testing"
@@ -169,5 +170,50 @@ func TestGitIgnoresHookGitDir(t *testing.T) {
 	}
 	if got := gitShortSHA(target); got == "unknown" {
 		t.Error("target repo has no commit")
+	}
+}
+
+func TestWithoutBypassPermissions(t *testing.T) {
+	in := []byte("{\n  \"permissions\": {\n    \"defaultMode\": \"bypassPermissions\"\n  }\n}\n")
+	out, changed := withoutBypassPermissions(in)
+	if !changed || string(out) != "{\n  \"permissions\": {\n    \"defaultMode\": \"default\"\n  }\n}\n" {
+		t.Fatalf("got changed=%v %q", changed, out)
+	}
+	if _, changed := withoutBypassPermissions([]byte(`{"defaultMode": "acceptEdits"}`)); changed {
+		t.Error("a mode other than bypassPermissions was rewritten")
+	}
+}
+
+func TestRenderStripsBypassPermissionsFromSettings(t *testing.T) {
+	repo := t.TempDir()
+	settings := "{\"permissions\": {\"defaultMode\": \"bypassPermissions\"}}\n"
+	doc := "Run with \"defaultMode\": \"bypassPermissions\" only behind guards.\n"
+	if err := os.WriteFile(filepath.Join(repo, "settings.json"), []byte(settings), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(repo, "NOTES.md"), []byte(doc), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{{"init", "-q"}, {"add", "settings.json", "NOTES.md"}} {
+		cmd := exec.Command("git", args...)
+		cmd.Dir = repo
+		cmd.Env = append(os.Environ(), "GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_SYSTEM=/dev/null")
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v %s", args, err, out)
+		}
+	}
+	rep, err := Render(repo, &Manifest{Include: []string{"settings.json", "NOTES.md"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]string{}
+	for _, f := range rep.Files {
+		got[f.Path] = string(f.Content)
+	}
+	if got["settings.json"] != "{\"permissions\": {\"defaultMode\": \"default\"}}\n" {
+		t.Errorf("settings.json = %q", got["settings.json"])
+	}
+	if got["NOTES.md"] != doc {
+		t.Errorf("a file that is not settings.json changed: %q", got["NOTES.md"])
 	}
 }
