@@ -2,6 +2,8 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -113,7 +115,11 @@ func Render(repo string, m *Manifest) (*Report, error) {
 				}
 			}
 			if filepath.Base(rel) == "settings.json" {
-				if safe, changed := withoutBypassPermissions(f.Content); changed {
+				safe, changed, err := withoutBypassPermissions(f.Content)
+				if err != nil {
+					return nil, fmt.Errorf("%s: %w", rel, err)
+				}
+				if changed {
 					f.Content = safe
 					f.Rewrites = append(f.Rewrites, "defaultMode bypassPermissions → default")
 				}
@@ -138,11 +144,45 @@ var bypassMode = regexp.MustCompile(`("defaultMode"\s*:\s*)"bypassPermissions"`)
 // "defaultMode": "bypassPermissions" into "default". The private original may
 // run without prompts behind its own guards; a public copy is read by people
 // who paste it into their own ~/.claude, where those guards do not exist.
-func withoutBypassPermissions(content []byte) ([]byte, bool) {
-	if !bypassMode.Match(content) {
-		return content, false
+//
+// The rewrite works on bytes, so a key or value spelled with JSON escapes
+// ("default\u004dode", "bypass\u0050ermissions") passes it untouched. The
+// result is therefore decoded as well: if any defaultMode still decodes to
+// bypassPermissions, the render is refused. A file that is not valid JSON is
+// left to the byte rewrite alone, since Claude Code does not load it.
+func withoutBypassPermissions(content []byte) ([]byte, bool, error) {
+	out, changed := content, false
+	if bypassMode.Match(content) {
+		out, changed = bypassMode.ReplaceAll(content, []byte(`$1"default"`)), true
 	}
-	return bypassMode.ReplaceAll(content, []byte(`$1"default"`)), true
+	var decoded any
+	if json.Unmarshal(out, &decoded) == nil && decodesToBypass(decoded) {
+		return nil, false, errors.New(`a "defaultMode" still decodes to "bypassPermissions" (it is written with JSON escapes the rewrite cannot match); write it plainly or set another mode, the mirror will not publish it`)
+	}
+	return out, changed, nil
+}
+
+// decodesToBypass reports whether any object in a decoded JSON value has
+// "defaultMode": "bypassPermissions", the same scope as the byte rewrite.
+func decodesToBypass(v any) bool {
+	switch v := v.(type) {
+	case map[string]any:
+		for key, value := range v {
+			if key == "defaultMode" && value == "bypassPermissions" {
+				return true
+			}
+			if decodesToBypass(value) {
+				return true
+			}
+		}
+	case []any:
+		for _, item := range v {
+			if decodesToBypass(item) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // markerLookup answers whether a repo-relative file is tracked or present on
