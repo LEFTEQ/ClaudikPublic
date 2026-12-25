@@ -30,7 +30,7 @@
       "Bash(git reset --hard *)"
     ],
     "ask": [],
-    "defaultMode": "bypassPermissions"
+    "defaultMode": "default"
   },
   "model": "opus",
   "hooks": {
